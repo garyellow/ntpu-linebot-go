@@ -427,7 +427,7 @@ histogram_quantile(0.95, sum(rate(ntpu_webhook_duration_seconds_bucket[5m])) by 
 Multi-stage build (alpine builder + distroless runtime), healthcheck binary (no shell), volume permissions handled by application.
 
 **Build stages**:
-1. Builder: `golang:1.26.3-alpine` with CGO_ENABLED=0 for static binary
+1. Builder: `golang:1.27.4-alpine3.24` with CGO_ENABLED=0 for static binary
 2. Runtime: `gcr.io/distroless/static-debian13:nonroot` (no shell, minimal attack surface)
 3. Healthcheck: Custom binary (no `curl` dependency)
 4. Volumes: `/data` (SQLite + cache), owned by nonroot:nonroot
@@ -442,18 +442,18 @@ User Input → Keyword Matching (existing handlers)
      ↓ (no match)
 handleUnmatchedMessage()
      ↓
-┌─ Group Chat ─┐     ┌─ Personal Chat ─┐
+┌──── Group Chat ──┌─ Personal Chat ───┐
 │ No @Bot → silent │  NLU Parser       │
 │ Has @Bot → remove│                   │
 │ mention & process│                   │
-└─────────────────┴───────────────────┘
+└──────────────────┴───────────────────┘
     ↓
   genai fallback chain
     ↓
   ┌─ Model rank 1 ─────┐  ┌─ Model rank 2 ─────┐
-  │ Gemini/Groq/       │→│ Gemini/Groq/       │
+  │ Gemini/Groq/       │→ │ Gemini/Groq/       │
   │ Cerebras first     │  │ Cerebras fallback  │
-  └────────────────────┴──────────────────────────┘
+  └────────────────────┴───────────────────────┘
      ↓
 dispatchIntent() → Route to Handler
      ↓ (failure)
