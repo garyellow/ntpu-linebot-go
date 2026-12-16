@@ -23,7 +23,7 @@ require (
 	github.com/samber/slog-betterstack v1.4.4
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/sync v0.25.0
-	golang.org/x/text v0.44.0
+	golang.org/x/text v0.45.0
 	google.golang.org/api v0.317.0
 	google.golang.org/genai v1.80.0
 	modernc.org/sqlite v1.64.0
