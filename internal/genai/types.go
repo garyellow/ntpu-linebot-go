@@ -4,7 +4,7 @@
 //
 // Architecture:
 // - Gemini: Uses google.golang.org/genai (official SDK)
-// - Groq/Cerebras: Uses github.com/openai/openai-go/v3 (OpenAI-compatible API)
+// - Groq/Cerebras: Uses github.com/openai/openai-go/v4 (OpenAI-compatible API)
 //
 // Fallback Strategy (3-layer):
 // 1. Model Call: Each provider/model call is bounded by a per-attempt timeout
@@ -177,20 +177,20 @@ var (
 	// DefaultGroqIntentModels is the default model chain for Groq intent parsing.
 	// Keep the strongest supported model first for the same usage budget, and prefer the
 	// more broadly available GPT-OSS stack ahead of the smaller 20B model.
-	// Removed: deprecated Llama/Qwen variants and unsupported model IDs.
-	DefaultGroqIntentModels = []string{"qwen/qwen3.6-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"}
+	// Replaced qwen/qwen3.6-27b (deprecated Sep 2026) with qwen/qwen3.8-27b.
+	DefaultGroqIntentModels = []string{"qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"}
 
 	// DefaultGroqExpanderModels is the default model chain for Groq query expansion.
 	// Same model selection rationale as intent models.
-	DefaultGroqExpanderModels = []string{"qwen/qwen3.6-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"}
+	DefaultGroqExpanderModels = []string{"qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"}
 
 	// DefaultCerebrasIntentModels is the default model chain for Cerebras intent parsing.
-	// Gemma 4 31B is the higher-quality default on Cerebras while GPT-OSS 120B remains
-	// the stable fallback when the Gemma route is unavailable or rate-limited.
-	DefaultCerebrasIntentModels = []string{"gemma-4-31b", "gpt-oss-120b"}
+	// Qwen 3.8 27B is the shared-tier primary default on Cerebras (replacing gemma-4-31b,
+	// which moved to Dedicated Inference), while GPT-OSS 120B remains the fast fallback.
+	DefaultCerebrasIntentModels = []string{"qwen-3.8-27b", "gpt-oss-120b"}
 
 	// DefaultCerebrasExpanderModels is the default model chain for Cerebras query expansion.
-	DefaultCerebrasExpanderModels = []string{"gemma-4-31b", "gpt-oss-120b"}
+	DefaultCerebrasExpanderModels = []string{"qwen-3.8-27b", "gpt-oss-120b"}
 
 	// DefaultProviders is the default provider order for fallback.
 	DefaultProviders = []Provider{ProviderGemini, ProviderGroq, ProviderCerebras, ProviderOpenAI}

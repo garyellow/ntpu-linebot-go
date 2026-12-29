@@ -427,7 +427,7 @@ histogram_quantile(0.95, sum(rate(ntpu_webhook_duration_seconds_bucket[5m])) by 
 Multi-stage build (alpine builder + distroless runtime), healthcheck binary (no shell), volume permissions handled by application.
 
 **Build stages**:
-1. Builder: `golang:1.27.4-alpine3.24` with CGO_ENABLED=0 for static binary
+1. Builder: `golang:1.27.5-alpine3.25` with CGO_ENABLED=0 for static binary
 2. Runtime: `gcr.io/distroless/static-debian13:nonroot` (no shell, minimal attack surface)
 3. Healthcheck: Custom binary (no `curl` dependency)
 4. Volumes: `/data` (SQLite + cache), owned by nonroot:nonroot
@@ -463,7 +463,7 @@ Fallback → getHelpMessage() + Warning Log
 **Key Features**:
 - **Multi-Provider Support**: Gemini, Groq, and Cerebras with automatic failover
 - **Unified Fallback Chain**: IntentParser and QueryExpander share provider/model switching; try each provider's first-ranked model before second-ranked models, retry same model only when no alternative remains
-- **OpenAI v3 SDK**: Unified OpenAI-compatible implementation for Groq/Cerebras via custom BaseURL
+- **OpenAI v4 SDK**: Unified OpenAI-compatible implementation for Groq/Cerebras via custom BaseURL
 - Function Calling (AUTO mode): Model chooses function call or text response
 - 9 intent functions: `course_search`, `course_smart`, `course_uid`, `id_search`, `id_student_id`, `id_department`, `contact_search`, `contact_emergency`, `help`
 - Group @Bot detection: Uses `mention.Index` and `mention.Length` for precise removal
@@ -478,8 +478,8 @@ Fallback → getHelpMessage() + Warning Log
 
 **Default Models**:
 - Gemini: `gemini-3.5-flash-lite` → `gemini-3.1-flash-lite` → `gemma-4-31b-it` → `gemma-4-26b-a4b-it`
-- Groq: `qwen/qwen3.6-27b` → `openai/gpt-oss-120b` → `openai/gpt-oss-20b`
-- Cerebras: `gemma-4-31b` → `gpt-oss-120b`
+- Groq: `qwen/qwen3.8-27b` → `openai/gpt-oss-120b` → `openai/gpt-oss-20b`
+- Cerebras: `qwen-3.8-27b` → `gpt-oss-120b`
 
 ## Syllabus Module
 

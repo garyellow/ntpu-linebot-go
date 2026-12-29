@@ -337,28 +337,6 @@ func TestSetRateLimiterUsers(t *testing.T) {
 // Job metrics tests
 // ============================================
 
-func TestRecordJob(t *testing.T) {
-	t.Parallel()
-	registry := prometheus.NewRegistry()
-	m := New(registry)
-
-	testCases := []struct {
-		job      string
-		module   string
-		duration float64
-	}{
-		{"refresh", "id", 60.0},
-		{"refresh", "course", 120.0},
-		{"refresh", "total", 300.0},
-		{"cleanup", "all", 10.0},
-		{"sticker_refresh", "all", 30.0},
-	}
-
-	for _, tc := range testCases {
-		m.RecordJob(tc.job, tc.module, tc.duration)
-	}
-}
-
 func TestRecordJobRun(t *testing.T) {
 	t.Parallel()
 	registry := prometheus.NewRegistry()

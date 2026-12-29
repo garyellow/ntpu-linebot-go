@@ -88,23 +88,23 @@ Set `NTPU_LLM_ENABLED=true` and provide at least one API key to enable NLU inten
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `NTPU_GROQ_API_KEY` | — | Groq API key |
-| `NTPU_GROQ_INTENT_MODELS` | `qwen/qwen3.6-27b,openai/gpt-oss-120b,openai/gpt-oss-20b` | Ordered model list |
-| `NTPU_GROQ_EXPANDER_MODELS` | `qwen/qwen3.6-27b,openai/gpt-oss-120b,openai/gpt-oss-20b` | Ordered model list |
+| `NTPU_GROQ_INTENT_MODELS` | `qwen/qwen3.8-27b,openai/gpt-oss-120b,openai/gpt-oss-20b` | Ordered model list |
+| `NTPU_GROQ_EXPANDER_MODELS` | `qwen/qwen3.8-27b,openai/gpt-oss-120b,openai/gpt-oss-20b` | Ordered model list |
 
 ### Cerebras
 
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `NTPU_CEREBRAS_API_KEY` | — | Cerebras API key |
-| `NTPU_CEREBRAS_INTENT_MODELS` | `gemma-4-31b,gpt-oss-120b` | Ordered model list |
-| `NTPU_CEREBRAS_EXPANDER_MODELS` | `gemma-4-31b,gpt-oss-120b` | Ordered model list |
+| `NTPU_CEREBRAS_INTENT_MODELS` | `qwen-3.8-27b,gpt-oss-120b` | Ordered model list |
+| `NTPU_CEREBRAS_EXPANDER_MODELS` | `qwen-3.8-27b,gpt-oss-120b` | Ordered model list |
 
 ### OpenAI-Compatible (self-hosted / custom)
 
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `NTPU_OPENAI_API_KEY` | — | API key for the custom endpoint |
-| `NTPU_OPENAI_ENDPOINT` | — | Base URL, e.g. `http://localhost:1234/v1/`; must start with `http://` or `https://` |
+| `NTPU_OPENAI_ENDPOINT` | — | Base URL, e.g. `http://localhost:1234/v1/`; remote endpoints must use `https://` (`http://` is only allowed for `localhost`/loopback) |
 | `NTPU_OPENAI_INTENT_MODELS` | — | Ordered model list |
 | `NTPU_OPENAI_EXPANDER_MODELS` | — | Ordered model list |
 
