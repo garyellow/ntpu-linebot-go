@@ -2,6 +2,8 @@ package id
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -16,11 +18,22 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 )
 
-func setupTestHandler(t *testing.T) *Handler {
+func newOfflineTestScraper(t *testing.T) *scraper.Client {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	t.Cleanup(srv.Close)
+	baseURLs := map[string][]string{
+		"lms": {srv.URL},
+		"sea": {srv.URL},
+	}
+	return scraper.NewClient(2*time.Second, 1, baseURLs)
+}
+
+func setupNetworkTestHandler(t *testing.T) *Handler {
 	t.Helper()
 
-	// Use a unique temp file database for each test to avoid shared memory conflicts
-	// when running t.Parallel() tests. The temp directory is automatically cleaned up.
 	tmpDir := t.TempDir()
 	dbPath := filepath.Join(tmpDir, "test.db")
 	db, err := storage.New(context.Background(), dbPath, 168*time.Hour)
@@ -34,6 +47,29 @@ func setupTestHandler(t *testing.T) *Handler {
 		"sea": {"https://sea.cc.ntpu.edu.tw"},
 	}
 	scraperClient := scraper.NewClient(30*time.Second, 3, baseURLs)
+
+	registry := prometheus.NewRegistry()
+	m := metrics.New(registry)
+	log := logger.New("info")
+	stickerManager := sticker.NewManager(db, scraperClient, log)
+
+	return NewHandler(db, scraperClient, m, log, stickerManager, nil)
+}
+
+func setupTestHandler(t *testing.T) *Handler {
+	t.Helper()
+
+	// Use a unique temp file database for each test to avoid shared memory conflicts
+	// when running t.Parallel() tests. The temp directory is automatically cleaned up.
+	tmpDir := t.TempDir()
+	dbPath := filepath.Join(tmpDir, "test.db")
+	db, err := storage.New(context.Background(), dbPath, 168*time.Hour)
+	if err != nil {
+		t.Fatalf("Failed to create test database: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close(context.Background()) })
+
+	scraperClient := newOfflineTestScraper(t)
 
 	registry := prometheus.NewRegistry()
 	m := metrics.New(registry)
@@ -514,7 +550,7 @@ func TestHandleStudentSearch_Limits(t *testing.T) {
 		t.Skip("skipping network test in short mode")
 	}
 
-	h := setupTestHandler(t)
+	h := setupNetworkTestHandler(t)
 	ctx := context.Background()
 
 	// Test with common name (should return many results)
@@ -532,7 +568,7 @@ func TestHandleMessage_SpecialCharacters(t *testing.T) {
 	}
 	t.Parallel()
 
-	h := setupTestHandler(t)
+	h := setupNetworkTestHandler(t)
 	ctx := context.Background()
 
 	tests := []struct {

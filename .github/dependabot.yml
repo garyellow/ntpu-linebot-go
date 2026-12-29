@@ -9,9 +9,24 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    open-pull-requests-limit: 10
     commit-message:
       prefix: "chore: "
       prefix-development: "chore: "
+    groups:
+      aws-sdk-go-v2:
+        patterns:
+          - "github.com/aws/*"
+      sentry-go:
+        patterns:
+          - "github.com/getsentry/sentry-go*"
+      golang-x:
+        patterns:
+          - "golang.org/x/*"
+      google-genai:
+        patterns:
+          - "google.golang.org/*"
+          - "cloud.google.com/*"
 
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -20,6 +35,10 @@ updates:
     commit-message:
       prefix: "chore: "
       prefix-development: "chore: "
+    groups:
+      github-actions:
+        patterns:
+          - "*"
 
   - package-ecosystem: "docker"
     directory: "/"

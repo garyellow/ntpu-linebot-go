@@ -557,13 +557,6 @@ func (m *Metrics) SetLLMRateLimiterUsers(count int) {
 // Job helpers
 // ============================================
 
-// RecordJob records a successful background job execution.
-//
-// Deprecated: prefer RecordJobRun with an explicit status.
-func (m *Metrics) RecordJob(job, module string, duration float64) {
-	m.RecordJobRun(job, module, "success", duration)
-}
-
 // RecordLineReplySkipped records a skipped LINE reply outcome (no API call made).
 // Use this for skipped_empty_token and skipped_invalid_token statuses.
 func (m *Metrics) RecordLineReplySkipped(status string) {

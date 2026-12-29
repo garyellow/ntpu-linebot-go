@@ -696,7 +696,7 @@ go run ./cmd/server
 | 變體 | Base Image | 適用場景 |
 |------|------------|----------|
 | **Distroless（預設）** | `gcr.io/distroless/static-debian13` | 生產環境（最小攻擊面） |
-| **Alpine** | `alpine:3.24` | 需要 shell/debug 的特殊場景 |
+| **Alpine** | `alpine:3.25` | 需要 shell/debug 的特殊場景 |
 
 ```bash
 # Distroless（推薦）

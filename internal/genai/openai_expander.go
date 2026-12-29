@@ -11,8 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/openai/openai-go/v3"
-	"github.com/openai/openai-go/v3/option"
+	"github.com/openai/openai-go/v4"
 )
 
 // openaiQueryExpander expands user queries for better smart search results.
@@ -84,10 +83,7 @@ func newOpenAIQueryExpander(_ context.Context, provider Provider, apiKey, model,
 	}
 
 	// Create client with custom base URL
-	client := openai.NewClient(
-		option.WithBaseURL(baseURL),
-		option.WithAPIKey(apiKey),
-	)
+	client := openai.NewClient(newOpenAIClientOptions(baseURL, apiKey)...)
 
 	return &openaiQueryExpander{
 		client:   client,

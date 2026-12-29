@@ -264,12 +264,12 @@ func TestOpenAIReasoningOpts(t *testing.T) {
 	}{
 		{"groq/gpt-oss-120b", ProviderGroq, "openai/gpt-oss-120b", 1},
 		{"groq/gpt-oss-20b", ProviderGroq, "openai/gpt-oss-20b", 1},
-		{"groq/qwen3.6-27b", ProviderGroq, "qwen/qwen3.6-27b", 1},
+		{"groq/qwen3.8-27b", ProviderGroq, "qwen/qwen3.8-27b", 1},
 		{"groq/qwen3-32b", ProviderGroq, "qwen/qwen3-32b", 1},
 		{"groq/qwen-3-32b (dash form)", ProviderGroq, "qwen-3-32b", 1},
 		{"groq/kimi-k2", ProviderGroq, "moonshotai/kimi-k2-instruct", 0},
 		{"groq/llama-4-maverick", ProviderGroq, "meta-llama/llama-4-maverick-17b-128e-instruct", 0},
-		{"groq/non-reasoning", ProviderGroq, "moonshotai/kimi-k2-instruct", 0},
+		{"cerebras/qwen-3.8-27b", ProviderCerebras, "qwen-3.8-27b", 1},
 		{"cerebras/gpt-oss-120b", ProviderCerebras, "gpt-oss-120b", 1},
 		{"cerebras/unknown", ProviderCerebras, "some-other-model", 0},
 		{"gemini/not-applicable", ProviderGemini, "gemini-3.1-pro-preview", 0},
@@ -281,6 +281,32 @@ func TestOpenAIReasoningOpts(t *testing.T) {
 			if len(got) != tt.wantLen {
 				t.Errorf("openaiReasoningOpts(%v, %q) returned %d opts, want %d",
 					tt.provider, tt.model, len(got), tt.wantLen)
+			}
+		})
+	}
+}
+
+func TestIsLoopbackHTTPURL(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name   string
+		rawURL string
+		want   bool
+	}{
+		{"localhost http", "http://localhost:1234/v1/", true},
+		{"localhost https", "https://localhost:1234/v1/", false},
+		{"ipv4 loopback http", "http://127.0.0.1:8080/v1/", true},
+		{"ipv6 loopback http", "http://[::1]:8080/v1/", true},
+		{"remote http", "http://example.com/v1/", false},
+		{"remote https", "https://api.groq.com/openai/v1/", false},
+		{"lan ip http", "http://192.168.1.10:11434/v1/", false},
+		{"invalid url", "://bad", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := isLoopbackHTTPURL(tt.rawURL); got != tt.want {
+				t.Errorf("isLoopbackHTTPURL(%q) = %v, want %v", tt.rawURL, got, tt.want)
 			}
 		})
 	}

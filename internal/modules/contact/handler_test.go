@@ -3,6 +3,8 @@ package contact
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -19,6 +21,43 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 )
 
+func newOfflineTestScraper(t *testing.T) *scraper.Client {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	t.Cleanup(srv.Close)
+	baseURLs := map[string][]string{
+		"lms": {srv.URL},
+		"sea": {srv.URL},
+	}
+	return scraper.NewClient(2*time.Second, 1, baseURLs)
+}
+
+func setupNetworkTestHandler(t *testing.T) *Handler {
+	t.Helper()
+
+	tmpDir := t.TempDir()
+	dbPath := filepath.Join(tmpDir, "test.db")
+	db, err := storage.New(context.Background(), dbPath, 168*time.Hour)
+	if err != nil {
+		t.Fatalf("Failed to create test database: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close(context.Background()) })
+
+	baseURLs := map[string][]string{
+		"lms": {"https://lms.ntpu.edu.tw"},
+		"sea": {"https://sea.cc.ntpu.edu.tw"},
+	}
+	scraperClient := scraper.NewClient(30*time.Second, 3, baseURLs)
+	registry := prometheus.NewRegistry()
+	m := metrics.New(registry)
+	log := logger.New("info")
+	stickerMgr := sticker.NewManager(db, scraperClient, log)
+
+	return NewHandler(db, scraperClient, m, log, stickerMgr, 100, nil, nil)
+}
+
 func setupTestHandler(t *testing.T) *Handler {
 	t.Helper()
 
@@ -32,12 +71,8 @@ func setupTestHandler(t *testing.T) *Handler {
 	}
 	t.Cleanup(func() { _ = db.Close(context.Background()) })
 
-	// Create dependencies
-	baseURLs := map[string][]string{
-		"lms": {"https://lms.ntpu.edu.tw"},
-		"sea": {"https://sea.cc.ntpu.edu.tw"},
-	}
-	scraperClient := scraper.NewClient(30*time.Second, 3, baseURLs)
+	// Create dependencies with offline fail-fast scraper
+	scraperClient := newOfflineTestScraper(t)
 	registry := prometheus.NewRegistry()
 	m := metrics.New(registry)
 	log := logger.New("info")
@@ -156,7 +191,7 @@ func TestHandleMessage_Contact(t *testing.T) {
 	}
 	t.Parallel()
 
-	h := setupTestHandler(t)
+	h := setupNetworkTestHandler(t)
 	ctx := context.Background()
 
 	// Note: Keyword must be followed by space or be entire text
@@ -532,11 +567,7 @@ func TestSuggestSimilarContacts(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = db.Close(context.Background()) })
 
-	baseURLs := map[string][]string{
-		"lms": {"https://lms.ntpu.edu.tw"},
-		"sea": {"https://sea.cc.ntpu.edu.tw"},
-	}
-	scraperClient := scraper.NewClient(30*time.Second, 3, baseURLs)
+	scraperClient := newOfflineTestScraper(t)
 	registry := prometheus.NewRegistry()
 	m := metrics.New(registry)
 	log := logger.New("info")

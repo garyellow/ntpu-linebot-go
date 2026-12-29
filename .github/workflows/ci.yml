@@ -5,6 +5,7 @@ on:
   push:
     branches-ignore:
       - main
+      - 'dependabot/**'
     paths:
       - '**.go'
       - 'go.mod'
@@ -130,9 +131,9 @@ jobs:
           cache-dependency-path: go.sum
 
       - name: Run Linter
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@v10
         with:
-          version: v2.15.0
+          version: v2.16.0
           args: --timeout=5m
 
   # Security scans (parallel with test/build/lint)
@@ -159,7 +160,7 @@ jobs:
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
       - name: Run Security Scanner
-        uses: securego/gosec@v2.30.0
+        uses: securego/gosec@v2.31.0
         with:
           args: '-no-fail -exclude-generated -fmt sarif -out gosec-results.sarif ./...'
 

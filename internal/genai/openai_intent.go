@@ -9,11 +9,13 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
+	"net/url"
 	"strings"
 	"time"
 
-	"github.com/openai/openai-go/v3"
-	"github.com/openai/openai-go/v3/option"
+	"github.com/openai/openai-go/v4"
+	"github.com/openai/openai-go/v4/option"
 )
 
 // openaiIntentParser provides NLU intent parsing using OpenAI-compatible API.
@@ -86,10 +88,7 @@ func newOpenAIIntentParser(_ context.Context, provider Provider, apiKey, model, 
 	}
 
 	// Create client with custom base URL
-	client := openai.NewClient(
-		option.WithBaseURL(baseURL),
-		option.WithAPIKey(apiKey),
-	)
+	client := openai.NewClient(newOpenAIClientOptions(baseURL, apiKey)...)
 
 	// Build tools from function declarations
 	tools := buildOpenAITools()
@@ -103,7 +102,7 @@ func newOpenAIIntentParser(_ context.Context, provider Provider, apiKey, model, 
 	}, nil
 }
 
-// buildOpenAITools converts our function declarations to OpenAI v3 tool format.
+// buildOpenAITools converts our function declarations to OpenAI v4 tool format.
 // OpenAI API uses lowercase JSON Schema types per Draft 2020-12 spec.
 func buildOpenAITools() []openai.ChatCompletionToolUnionParam {
 	funcDecls := BuildIntentFunctions()
@@ -129,7 +128,7 @@ func buildOpenAITools() []openai.ChatCompletionToolUnionParam {
 			}
 		}
 
-		// v3 API uses ChatCompletionFunctionTool helper
+		// v4 API uses ChatCompletionFunctionTool helper
 		tool := openai.ChatCompletionFunctionTool(openai.FunctionDefinitionParam{
 			Name:        fd.Name,
 			Description: openai.String(fd.Description),
@@ -230,7 +229,7 @@ func (p *openaiIntentParser) parseResult(resp *openai.ChatCompletion) (*ParseRes
 
 // parseToolCall extracts intent and parameters from an OpenAI tool call.
 // Iterates through all parameter keys defined in ParamKeysMap to extract values.
-// v3 API: ChatCompletionMessageToolCallUnion is the union type for tool calls.
+// v4 API: ChatCompletionMessageToolCallUnion is the union type for tool calls.
 func (p *openaiIntentParser) parseToolCall(tc openai.ChatCompletionMessageToolCallUnion) (*ParseResult, error) {
 	if tc.Type != "function" {
 		return nil, fmt.Errorf("unexpected tool type: %s", tc.Type)
@@ -300,31 +299,53 @@ func (p *openaiIntentParser) Close() error {
 	return nil
 }
 
+// newOpenAIClientOptions builds OpenAI SDK client options for the given base URL and API key.
+// openai-go v4 requires HTTPS for authenticated requests unless option.WithUnsafeAllowHTTP()
+// is explicitly enabled for local loopback endpoints (localhost / 127.0.0.1 / ::1).
+func newOpenAIClientOptions(baseURL, apiKey string) []option.RequestOption {
+	opts := []option.RequestOption{
+		option.WithBaseURL(baseURL),
+		option.WithAPIKey(apiKey),
+	}
+	if isLoopbackHTTPURL(baseURL) {
+		opts = append(opts, option.WithUnsafeAllowHTTP())
+	}
+	return opts
+}
+
+// isLoopbackHTTPURL reports whether rawURL uses plain HTTP targeting localhost or a loopback IP.
+func isLoopbackHTTPURL(rawURL string) bool {
+	u, err := url.Parse(rawURL)
+	if err != nil || !strings.EqualFold(u.Scheme, "http") {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
 // openaiReasoningOpts returns provider/model-specific request options that suppress
 // unnecessary reasoning tokens, reducing latency for simple single-turn tasks
 // (intent classification, keyword extraction) that do not benefit from deep reasoning.
 //
-//   - Groq gpt-oss-120b/20b:  reasoning_effort "low"  (default is "medium")
-//   - Groq qwen/qwen3.x:     reasoning_effort "none" (disable thinking entirely)
-//   - Cerebras gpt-oss-120b: reasoning_effort "low"  (default is "medium")
+//   - Groq/Cerebras gpt-oss-120b/20b:  reasoning_effort "low"  (default is "medium")
+//   - Groq/Cerebras qwen3 / qwen-3.x:  reasoning_effort "none" (disable thinking entirely)
 func openaiReasoningOpts(provider Provider, model string) []option.RequestOption {
 	var opts []option.RequestOption
 	switch provider {
-	case ProviderGroq:
+	case ProviderGroq, ProviderCerebras:
 		lower := strings.ToLower(model)
 		switch {
 		case strings.Contains(lower, "gpt-oss"):
-			// gpt-oss-120b/20b on Groq: default "medium" effort; "low" is sufficient.
+			// gpt-oss-120b/20b on Groq/Cerebras: default "medium" effort; "low" is sufficient.
 			opts = append(opts, option.WithJSONSet("reasoning_effort", "low"))
 		case strings.Contains(lower, "qwen3") || strings.Contains(lower, "qwen-3"):
-			// Qwen3 thinking models (e.g., "qwen/qwen3.6-27b", "qwen/qwen3-32b"):
+			// Qwen3 thinking models (e.g., Groq "qwen/qwen3.8-27b", Cerebras "qwen-3.8-27b"):
 			// disable reasoning entirely (cheaper and faster).
 			opts = append(opts, option.WithJSONSet("reasoning_effort", "none"))
-		}
-	case ProviderCerebras:
-		// gpt-oss-120b on Cerebras: default "medium" effort; "low" is sufficient.
-		if strings.Contains(strings.ToLower(model), "gpt-oss") {
-			opts = append(opts, option.WithJSONSet("reasoning_effort", "low"))
 		}
 	}
 	return opts

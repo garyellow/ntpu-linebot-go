@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -29,6 +31,47 @@ import (
 // gse global-state writes when parallel tests all call NewSegmenter.
 var sharedTestSegmenter = stringutil.NewSegmenter()
 
+// newOfflineTestScraper creates a fail-fast scraper client backed by a local test server
+// that always returns 404, preventing unit tests from making real network requests.
+func newOfflineTestScraper(t *testing.T) *scraper.Client {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	t.Cleanup(srv.Close)
+	baseURLs := map[string][]string{
+		"lms": {srv.URL},
+		"sea": {srv.URL},
+	}
+	return scraper.NewClient(2*time.Second, 1, baseURLs)
+}
+
+// setupNetworkTestHandler creates a handler configured against live NTPU endpoints.
+// Only use in tests guarded by testing.Short().
+func setupNetworkTestHandler(t *testing.T) *Handler {
+	t.Helper()
+
+	tmpDir := t.TempDir()
+	dbPath := filepath.Join(tmpDir, "test.db")
+	db, err := storage.New(context.Background(), dbPath, 168*time.Hour)
+	if err != nil {
+		t.Fatalf("Failed to create test database: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close(context.Background()) })
+
+	baseURLs := map[string][]string{
+		"lms": {"https://lms.ntpu.edu.tw"},
+		"sea": {"https://sea.cc.ntpu.edu.tw"},
+	}
+	scraperClient := scraper.NewClient(30*time.Second, 3, baseURLs)
+	registry := prometheus.NewRegistry()
+	m := metrics.New(registry)
+	log := logger.New("info")
+	stickerMgr := sticker.NewManager(db, scraperClient, log)
+
+	return NewHandler(db, scraperClient, m, log, stickerMgr, nil, nil, nil, nil, nil, nil)
+}
+
 func setupTestHandler(t *testing.T) *Handler {
 	t.Helper()
 
@@ -42,12 +85,8 @@ func setupTestHandler(t *testing.T) *Handler {
 	}
 	t.Cleanup(func() { _ = db.Close(context.Background()) })
 
-	// Create dependencies
-	baseURLs := map[string][]string{
-		"lms": {"https://lms.ntpu.edu.tw"},
-		"sea": {"https://sea.cc.ntpu.edu.tw"},
-	}
-	scraperClient := scraper.NewClient(30*time.Second, 3, baseURLs)
+	// Create dependencies with offline fail-fast scraper so unit tests never hit live NTPU servers
+	scraperClient := newOfflineTestScraper(t)
 	registry := prometheus.NewRegistry()
 	m := metrics.New(registry)
 	log := logger.New("info")
@@ -81,12 +120,8 @@ func setupTestHandlerWithSemesters(t *testing.T, semesters []struct{ year, term 
 	}
 	t.Cleanup(func() { _ = db.Close(context.Background()) })
 
-	// Create dependencies
-	baseURLs := map[string][]string{
-		"lms": {"https://lms.ntpu.edu.tw"},
-		"sea": {"https://sea.cc.ntpu.edu.tw"},
-	}
-	scraperClient := scraper.NewClient(30*time.Second, 3, baseURLs)
+	// Create dependencies with offline fail-fast scraper
+	scraperClient := newOfflineTestScraper(t)
 	registry := prometheus.NewRegistry()
 	m := metrics.New(registry)
 	log := logger.New("info")
@@ -248,7 +283,7 @@ func TestHandleMessage_NetworkIntegration(t *testing.T) {
 		t.Skip("skipping network test in short mode")
 	}
 
-	h := setupTestHandler(t)
+	h := setupNetworkTestHandler(t)
 	ctx := context.Background()
 
 	// Test UID lookup - the most common and representative case
@@ -289,6 +324,7 @@ func TestHandleMessage_EmptyKeywordOnly(t *testing.T) {
 func TestFormatCourseResponse(t *testing.T) {
 	t.Parallel()
 	h := setupTestHandler(t)
+	ctx := context.Background()
 
 	course := &storage.Course{
 		UID:       "1141U0001",
@@ -303,14 +339,18 @@ func TestFormatCourseResponse(t *testing.T) {
 		Note:      "必修",
 	}
 
+	if err := h.db.SaveCourse(ctx, course); err != nil {
+		t.Fatalf("Failed to save test course: %v", err)
+	}
+
 	// Test HandleMessage with UID to verify course response formatting
-	messages := h.HandleMessage(context.Background(), course.UID)
+	messages := h.HandleMessage(ctx, course.UID)
 	if len(messages) == 0 {
 		t.Error("Expected messages for course response, got none")
 	}
 
 	// Test with fresh data
-	messages = h.HandleMessage(context.Background(), course.UID)
+	messages = h.HandleMessage(ctx, course.UID)
 	if len(messages) == 0 {
 		t.Error("Expected messages for course response, got none")
 	}
@@ -449,7 +489,7 @@ func TestHandlePostback_WithPrefix(t *testing.T) {
 		t.Skip("skipping network test in short mode")
 	}
 
-	h := setupTestHandler(t)
+	h := setupNetworkTestHandler(t)
 	ctx := context.Background()
 
 	// Test postback data with "course:" prefix (simulates Flex Message button click)
@@ -777,11 +817,7 @@ func setupTestHandlerWithSmartSearch(t *testing.T, expander *mockQueryExpander, 
 		t.Fatalf("Failed to seed test syllabus: %v", saveErr)
 	}
 
-	baseURLs := map[string][]string{
-		"lms": {"https://lms.ntpu.edu.tw"},
-		"sea": {"https://sea.cc.ntpu.edu.tw"},
-	}
-	scraperClient := scraper.NewClient(30*time.Second, 3, baseURLs)
+	scraperClient := newOfflineTestScraper(t)
 	registry := prometheus.NewRegistry()
 	m := metrics.New(registry)
 	log := logger.New("info")
@@ -1083,7 +1119,7 @@ func TestDispatchIntent_Integration(t *testing.T) {
 		t.Skip("skipping network test in short mode")
 	}
 
-	h := setupTestHandler(t)
+	h := setupNetworkTestHandler(t)
 	ctx := context.Background()
 
 	tests := []struct {
@@ -1161,7 +1197,7 @@ func TestHistoricalPattern_WesternYearConversion(t *testing.T) {
 		t.Skip("skipping network test in short mode")
 	}
 
-	h := setupTestHandler(t)
+	h := setupNetworkTestHandler(t)
 	ctx := context.Background()
 
 	tests := []struct {
@@ -1559,11 +1595,7 @@ func TestSuggestSimilarCourses(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = db.Close(context.Background()) })
 
-	baseURLs := map[string][]string{
-		"lms": {"https://lms.ntpu.edu.tw"},
-		"sea": {"https://sea.cc.ntpu.edu.tw"},
-	}
-	scraperClient := scraper.NewClient(30*time.Second, 3, baseURLs)
+	scraperClient := newOfflineTestScraper(t)
 	registry := prometheus.NewRegistry()
 	m := metrics.New(registry)
 	log := logger.New("info")
